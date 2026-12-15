@@ -37,6 +37,8 @@ The first visit downloads the Python runtime (Pyodide, numpy, trimesh: about 40 
 
 It is a static site with no build step. On Vercel, import the repository and keep the defaults: no framework, no build command, and the project root as the output directory. Any other static host works too (GitHub Pages, Netlify, an S3 bucket). No special headers are needed: the app does not rely on `SharedArrayBuffer`.
 
+Page views are counted with [Vercel Web Analytics](https://vercel.com/docs/analytics): enable **Analytics** in the Vercel project, and the script tag in `index.html` (`/_vercel/insights/script.js`) starts reporting after the next deploy. On any other host that path doesn't exist, so the tag does nothing.
+
 ## How it works
 
 - **Two Python runtimes.** The UI runs on the page thread in MicroPython ([py/main.py](py/main.py)), which starts in a fraction of a second. Everything heavy runs in a Pyodide Web Worker ([py/worker.py](py/worker.py)) with numpy, trimesh and scikit-learn, so the page never freezes while a model runs. The page calls a single worker function, `run_op(op, args)`, and gets back a small JSON summary plus Plotly traces.

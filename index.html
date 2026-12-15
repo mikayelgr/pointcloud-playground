@@ -5,6 +5,10 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#0d1014">
 <title>Point Cloud Playground</title>
+<!-- Vercel Web Analytics (page views only). Served by Vercel at this path once Analytics is enabled for the project;
+     it simply 404s when the page is served anywhere else, e.g. python3 -m http.server. -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 <!-- PyScript (@pyscript/core 0.7.31 = release 2026.7.3), from jsdelivr like Pyodide and Plotly -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@pyscript/core@0.7.31/dist/core.css">
 <script type="module" src="https://cdn.jsdelivr.net/npm/@pyscript/core@0.7.31/dist/core.js"></script>
@@ -241,6 +245,7 @@
     <ul>
       <li><a href="https://huggingface.co" target="_blank" rel="noopener">Hugging Face</a> hosts the checkpoints; the model list comes from its public API.</li>
       <li><a href="https://www.jsdelivr.com" target="_blank" rel="noopener">jsDelivr</a> serves PyScript, Pyodide and Plotly.js.</li>
+      <li><a href="https://vercel.com/docs/analytics" target="_blank" rel="noopener">Vercel Web Analytics</a> counts page views on the hosted site (no cookies). Your files and models never leave the browser.</li>
     </ul>
     <p class="foot">If something here is missing or wrong, please open an issue.</p>
   </div>
