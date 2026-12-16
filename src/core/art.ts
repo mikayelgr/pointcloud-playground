@@ -202,7 +202,8 @@ export class Painter {
 }
 
 // ---- scenes: what each canvas shows over time
-export const PART_HEX = ["#4e9cf5", "#f28b3c", "#3ccf7a", "#c08cff", "#f06a6a", "#e5c04b"];
+// Home-page art uses one accent plus greys: blue, light grey, slate, pale blue, deep blue, mid grey.
+export const PART_HEX = ["#4e9cf5", "#d3d9e2", "#5f7391", "#9cc8f7", "#2f6aad", "#8e99aa"];
 const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -260,7 +261,7 @@ export function classifyScene(n = 1700): Scene {
     }
     c[best] = 1;
   }
-  const dim = swatch("#7d8fae", 0.75), glow = [swatch("#ffd27a", 1, 2.1), swatch("#ffd27a", 0.45, 2.1)];
+  const dim = swatch("#5f6b7d", 0.7), glow = [swatch("#8cc2ff", 1, 2.1), swatch("#8cc2ff", 0.45, 2.1)];
   return { still: 2, frame: (t) => ({ p: s.p, c, pal: [dim, glow[Math.floor(t * 2.2) % 7 === 0 ? 1 : 0]], angle: 0.9 + t * 0.3 }) };
 }
 
@@ -285,14 +286,14 @@ export function maeScene(n = 1700): Scene {
   const c = new Uint8Array(n), p = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) c[i] = masked.has(group[i]) ? 1 : 0;
   const dirs = unitDirs(n, 23);
-  const seen = swatch("#9db0cc", 0.9);
+  const seen = swatch("#8e99aa", 0.85);
   return {
     still: 2.6,
     frame: (t) => {
       const ph = t % 5.2;
       const a = smooth(0.6, 2.4, ph) * (1 - smooth(4.2, 5.1, ph)); // 0: hidden, 1: rebuilt
       for (let i = 0; i < n * 3; i++) p[i] = s.p[i] + (c[(i / 3) | 0] ? dirs[i] * (1 - a) * 0.35 : 0);
-      return { p, c, pal: [seen, swatch("#f28b3c", 0.1 + 0.9 * a, 1.05)], angle: 0.5 + t * 0.28 };
+      return { p, c, pal: [seen, swatch("#4e9cf5", 0.1 + 0.9 * a, 1.05)], angle: 0.5 + t * 0.28 };
     },
   };
 }
@@ -300,7 +301,7 @@ export function maeScene(n = 1700): Scene {
 /** Segment: every point coloured by its part. */
 export function segScene(n = 1700): Scene {
   const s = SHAPE_ART.lamp(n);
-  const pal = ["#3ccf7a", "#e5c04b", "#4e9cf5"].map((h) => swatch(h));
+  const pal = ["#4e9cf5", "#d3d9e2", "#5f7391"].map((h) => swatch(h));
   return { still: 1.2, frame: (t) => ({ p: s.p, c: s.part, pal, angle: 0.4 + t * 0.34 }) };
 }
 
@@ -315,7 +316,7 @@ export function trainScene(n = 1600): Scene {
     hi = Math.max(hi, order[i]);
   }
   const c = new Uint8Array(n);
-  const pal = [swatch("#5d6878", 0.8), swatch("#c08cff"), swatch("#f28b3c"), swatch("#ffffff", 1, 1.5)];
+  const pal = [swatch("#4a5566", 0.8), swatch("#4e9cf5"), swatch("#d3d9e2"), swatch("#ffffff", 1, 1.5)];
   return {
     still: 2.2,
     frame: (t) => {

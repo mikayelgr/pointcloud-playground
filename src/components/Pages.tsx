@@ -11,22 +11,25 @@ import { REPO_URL, SiteFooter } from "./common";
 
 // ---------------------------------------------------------------- Home
 type CardKind = Kind | "train";
-const CARDS: { kind: CardKind; scene: () => Scene; tag: string; title: string; text: string; chip?: string }[] = [
-  { kind: "classify", scene: classifyScene, tag: "Recognize", chip: "airplane · 98%", title: "Name any object",
-    text: "The network picks one of 40 categories, and lights up the few points that decided its answer." },
-  { kind: "mae", scene: maeScene, tag: "Complete", title: "Fill in what's missing",
-    text: "Hide up to 90% of a shape. A masked autoencoder (Point-MAE) imagines the missing pieces back." },
-  { kind: "seg", scene: segScene, tag: "Segment", title: "Split it into parts",
-    text: "Every point gets a part: shade or pole, wing or tail, seat or leg. Drop a folder and segment it all in the gallery." },
-  { kind: "train", scene: trainScene, tag: "Train", title: "Teach it your own parts",
-    text: "Paint parts on your own models, train a segmenter on top of Point-MAE right here, and let it paint new ones." },
+const CARDS: { kind: CardKind; scene: () => Scene; tag: string; title: string; text: string; out: string }[] = [
+  { kind: "classify", scene: classifyScene, tag: "Recognize", title: "Classification",
+    text: "ModelNet40 (40 classes) or ScanObjectNN (15). For max-pool networks, the critical-point set that determines the prediction is shown.",
+    out: "top-k scores · critical points" },
+  { kind: "mae", scene: maeScene, tag: "Complete", title: "Masked reconstruction",
+    text: "Point-MAE masks up to 90% of patches (random, block or planar cut) and reconstructs them. Chamfer error is reported against a naive baseline.",
+    out: "reconstruction · Chamfer ×10³" },
+  { kind: "seg", scene: segScene, tag: "Segment", title: "Part segmentation",
+    text: "Per-point labels for the 16 ShapeNetPart categories. Gallery mode processes a whole directory across workers and exports the results.",
+    out: ".ply · .png · summary.csv · parts.json" },
+  { kind: "train", scene: trainScene, tag: "Train", title: "Custom segmentation head",
+    text: "Label parts on a few of your own objects, fit an MLP head on frozen Point-MAE features (1,155 per point), then apply it to new objects.",
+    out: "scikit-learn head · .pkl" },
 ];
 
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 const ICONS = {
   models: "M4 5h16M4 12h16M4 19h10", weights: "M5 3v18M12 3v18M19 3v18M3 8h4M10 15h4M17 6h4",
-  files: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", shield: "M12 3l7 3v6c0 4.5-3 7.7-7 9-4-1.3-7-4.5-7-9V6z",
-  bolt: "M13 3L5 14h6l-1 7 8-11h-6z", down: "M12 4v11M7 10l5 5 5-5M5 20h14",
+  files: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
 };
 
 export function Home() {
@@ -38,11 +41,11 @@ export function Home() {
   const active = useStore((s) => s.tab === "hub");
   const [shape, setShape] = useState<Cloud | null>(null);
   const meta = (k: CardKind): [string, boolean] => {
-    if (k === "train") return [head ? `Your segmenter · ${head.names.length} parts` : files.length ? `${files.length} file${files.length === 1 ? "" : "s"} ready to paint` : "Bring your own .obj files", !!head];
+    if (k === "train") return [head ? `your segmenter · ${head.names.length} parts` : files.length ? `${files.length} file${files.length === 1 ? "" : "s"} loaded` : "bring your own meshes", !!head];
     const c = catalog.find((x) => x.id === DEFAULT[k]);
     if (!c) return ["", false];
     const saved = stored.has(c.url);
-    return [`${c.name} · ${saved ? "saved, ready to run" : sizeTxt(c) + " download, once"}`, saved];
+    return [`${c.name} · ${saved ? "cached" : sizeTxt(c)}`, saved];
   };
   const { checkpoints, nets, fams, byKind } = runCounts(catalog);
   const open = (k: CardKind) => (k === "train" ? showTab("train") : go(k, DEFAULT[k]));
@@ -52,51 +55,57 @@ export function Home() {
       <section className="hero" aria-labelledby="home-title">
         <div className="wrap hero-in">
         <div className="hero-copy">
-          <span className="eyebrow"><i />Runs entirely in your browser</span>
-          <h1 id="home-title">What can a neural network <em>see</em> in a cloud of 3D points?</h1>
-          <p className="lede">Recognize, complete and segment 3D objects with published research models, or train your own. They download once and run on your computer. Your files never leave it.</p>
+          <span className="kicker">Client-side inference · no backend</span>
+          <h1 id="home-title">Pretrained point-cloud networks, run locally on your own 3D data.</h1>
+          <p className="lede">Classification, masked reconstruction and part segmentation with published checkpoints of PointNet, DGCNN, Point-MAE and other architectures.
+            Each forward pass is a numpy port verified against the original weights, executed in WebAssembly. Files are read in the browser and never uploaded.</p>
           <div className="cta">
-            <button className="act primary big" onClick={() => open("classify")}>Start with Recognize <span aria-hidden="true">→</span></button>
-            <button className="act ghost big" onClick={openGallery}>Segment a folder</button>
+            <button className="act primary big" onClick={() => open("classify")}>Open Recognize</button>
+            <button className="act ghost big" onClick={openGallery}>Batch-segment a folder</button>
+            <a className="act ghost big" href="#/models">Browse checkpoints</a>
           </div>
           <dl className="stats">
-            <div title={`${n(byKind.classify)} in Recognize · ${n(byKind.seg)} in Segment · ${n(byKind.mae)} in Complete`}><dt>{n(checkpoints)}</dt><dd>models run here</dd></div>
-            <div title={fams.join(", ")}><dt>{n(nets)}</dt><dd>networks, {n(fams.length)} families</dd></div>
-            <div><dt>{catalog.length || "–"}</dt><dd>checkpoints to browse</dd></div>
+            <div title={`${n(byKind.classify)} in Recognize · ${n(byKind.seg)} in Segment · ${n(byKind.mae)} in Complete`}><dt>{n(checkpoints)}</dt><dd>runnable checkpoints</dd></div>
+            <div title={fams.join(", ")}><dt>{n(nets)}</dt><dd>networks · {n(fams.length)} families</dd></div>
+            <div><dt>{catalog.length || "–"}</dt><dd>checkpoints indexed</dd></div>
             <div><dt>0</dt><dd>bytes uploaded</dd></div>
           </dl>
         </div>
-        <div className="hero-art">
-          <div className="orbit" aria-hidden="true" />
-          <PointArt scene={heroScene} active={active} fps={45} zoom={0.86} size={1.35} onLabel={setShape} />
-          {shape && (
-            <div className="hero-cap" aria-hidden="true">
-              <b>{shape.name}</b>
-              {shape.parts.map((p, i) => <span key={p}><i style={{ background: PART_HEX[i] }} />{p}</span>)}
-            </div>
-          )}
-        </div>
+        <figure className="hero-art">
+          <figcaption className="vp-h" aria-hidden="true"><span>viewport</span><span>part labels · 2,600 pts</span></figcaption>
+          <div className="vp">
+            <PointArt scene={heroScene} active={active} fps={45} zoom={0.86} size={1.2} onLabel={setShape} />
+            {shape && (
+              <div className="hero-cap" aria-hidden="true">
+                <b>{shape.name}</b>
+                {shape.parts.map((p, i) => <span key={p}><i style={{ background: PART_HEX[i] }} />{p}</span>)}
+              </div>
+            )}
+          </div>
+        </figure>
         </div>
       </section>
 
       <section className="band" aria-labelledby="home-try"><div className="wrap">
-      <div className="sec-h"><div><span className="kicker">Try it</span><h2 id="home-try">Four things to try</h2></div><p>Each one opens with an example object, or with your own files once you add some. Nothing downloads until you press its button.</p></div>
+      <div className="sec-h"><div><span className="kicker">Tasks</span><h2 id="home-try">Four workflows</h2></div><p>Each opens on a built-in example, or on your files once you add some. Weights are fetched only when you run a model.</p></div>
       <div className="cards">
         {CARDS.map((c) => {
           const [m, ok] = meta(c.kind);
           return (
-            <article className={"card t-" + c.kind} key={c.kind} onClick={() => open(c.kind)}>
+            <article className="card" key={c.kind} onClick={() => open(c.kind)}>
               <div className="art">
-                <PointArt scene={c.scene} active={active} fps={30} zoom={0.9} size={1.1} />
+                <PointArt scene={c.scene} active={active} fps={30} zoom={0.9} size={1} />
                 <span className="art-tag">{c.tag}</span>
-                {c.chip && <span className="art-chip">{c.chip}</span>}
               </div>
               <div className="card-b">
                 <h3>{c.title}</h3>
                 <p>{c.text}</p>
+                <dl className="card-spec">
+                  <div><dt>Output</dt><dd>{c.out}</dd></div>
+                  <div><dt>{c.kind === "train" ? "Input" : "Default"}</dt><dd className={ok ? "ok" : ""}>{m}</dd></div>
+                </dl>
                 <div className="card-f">
-                  <span className={"meta" + (ok ? " ok" : "")}>{m}</span>
-                  <button className="open" onClick={(e) => { e.stopPropagation(); open(c.kind); }} aria-label={`Open ${c.tag}`}>Open <span aria-hidden="true">→</span></button>
+                  <button className="open" onClick={(e) => { e.stopPropagation(); open(c.kind); }} aria-label={`Open ${c.tag}`}>Open {c.tag} <span aria-hidden="true">→</span></button>
                 </div>
               </div>
             </article>
@@ -106,26 +115,26 @@ export function Home() {
       </div></section>
 
       <section className="band alt" aria-labelledby="home-how"><div className="wrap">
-      <div className="sec-h"><div><span className="kicker">Under the hood</span><h2 id="home-how">How it works</h2></div><p>No server runs the models: your browser does.</p></div>
+      <div className="sec-h"><div><span className="kicker">Runtime</span><h2 id="home-how">How it runs</h2></div><p>There is no inference server. The browser downloads the weights and does the computation.</p></div>
       <ol className="how3">
-        <li><div className="how-h"><span className="hic"><Icon d={ICONS.down} /></span><span className="hn">01</span></div><h3>Downloads once</h3><p>Press run and the model's weights come from Hugging Face into your browser's storage. After that they load instantly, offline too.</p></li>
-        <li><div className="how-h"><span className="hic"><Icon d={ICONS.bolt} /></span><span className="hn">02</span></div><h3>Runs on your machine</h3><p>Python runs in WebAssembly in the background; every layer is a numpy port checked against the original checkpoint.</p></li>
-        <li><div className="how-h"><span className="hic"><Icon d={ICONS.shield} /></span><span className="hn">03</span></div><h3>Stays private</h3><p>Drop {prose(FILE_EXTS.slice(0, 4).map((e) => "." + e))} files (or {FILE_EXTS.length - 4} other kinds), or whole folders, anywhere on the page. They're read locally and kept only in this browser.</p></li>
+        <li><span className="hn">01 · Weights</span><h3>Fetched once, cached</h3><p>safetensors checkpoints are downloaded from Hugging Face on first use and kept in Cache Storage. Later runs load from disk and work offline.</p></li>
+        <li><span className="hn">02 · Compute</span><h3>Pyodide in Web Workers</h3><p>The networks are re-implemented in numpy and run in WebAssembly off the main thread. Batch jobs are split across extra workers.</p></li>
+        <li><span className="hn">03 · Data</span><h3>Local only</h3><p>{prose(FILE_EXTS.slice(0, 4).map((e) => "." + e))} and {FILE_EXTS.length - 4} other formats, single files or nested folders. Everything is parsed in the browser and stored only there.</p></li>
       </ol>
       </div></section>
 
       <section className="band" aria-labelledby="home-more"><div className="wrap">
-      <div className="sec-h"><div><span className="kicker">Explore</span><h2 id="home-more">Go deeper</h2></div></div>
+      <div className="sec-h"><div><span className="kicker">Reference</span><h2 id="home-more">Models and data</h2></div></div>
       <div className="more">
-        <a href="#/models"><span className="hic"><Icon d={ICONS.models} /></span><span><b>Model library</b><small>All {catalog.length ? `${catalog.length} ` : ""}torch-pointcloud checkpoints, by family, task and dataset. {checkpoints ? `${checkpoints} run here.` : ""}</small></span><i>→</i></a>
-        <a href="#/weights"><span className="hic"><Icon d={ICONS.weights} /></span><span><b>Inside the weights</b><small>Every tensor of a loaded model: name, shape, type and size.</small></span><i>→</i></a>
+        <a href="#/models"><span className="hic"><Icon d={ICONS.models} /></span><span><b>Checkpoint index</b><small>All {catalog.length ? `${catalog.length} ` : ""}torch-pointcloud checkpoints, filterable by family, task and dataset. {checkpoints ? `${checkpoints} are runnable here.` : ""}</small></span><i>→</i></a>
+        <a href="#/weights"><span className="hic"><Icon d={ICONS.weights} /></span><span><b>Weight inspector</b><small>Every tensor of a loaded checkpoint: name, shape, dtype and parameter count.</small></span><i>→</i></a>
         <a href="#/train"><span className="hic"><Icon d={ICONS.files} /></span><span><b>Your files</b><small>{files.length
-          ? `${files.length} saved here: ${files.slice(0, 3).map((f) => f.label).join(", ")}${files.length > 3 ? ` and ${files.length - 3} more` : ""}.`
-          : "None yet. Drop files or folders anywhere on the page."}</small></span><i>→</i></a>
+          ? `${files.length} loaded: ${files.slice(0, 3).map((f) => f.label).join(", ")}${files.length > 3 ? ` and ${files.length - 3} more` : ""}.`
+          : "None loaded. Drop files or folders anywhere on the page."}</small></span><i>→</i></a>
       </div>
       </div></section>
       <footer className="hfoot"><div className="wrap">
-      <p className="foot">{catalogFailed ? "The model list could not be loaded. The demos need a model, so please reload when you are online."
+      <p className="foot">{catalogFailed ? "The model index could not be loaded. The tasks need it, so reload once you are online."
         : nets ? `${checkpoints} of the ${catalog.length} torch-pointcloud checkpoints run here: ${nets} networks from ${fams.length} families (${fams.join(", ")}), several trained on more than one dataset.` : ""}
         {" "}Built on open research and open-source software: see <a href="#/credits">credits and references</a>.</p>
       <SiteFooter />

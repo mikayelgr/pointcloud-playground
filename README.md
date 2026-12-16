@@ -1,166 +1,141 @@
-<div align="center">
-
-<img src="public/favicon.svg" width="84" alt="Point Cloud Playground logo">
-
 # Point Cloud Playground
 
-### Real pretrained 3D neural networks running in your browser tab, with no server, no GPU and no upload.
+Browser-based inference for pretrained point-cloud networks. Classification, masked reconstruction and part segmentation run client-side: each network's forward pass is re-implemented in numpy, executed in WebAssembly through Pyodide, and loads the original [torch-pointcloud](https://huggingface.co/torch-pointcloud) `safetensors` checkpoints. There is no backend, and input files are never uploaded.
 
-[![Live demo](https://img.shields.io/badge/try_it_live-pointcloud--playground.vercel.app-4e9cf5?style=for-the-badge&labelColor=0d1014)](https://pointcloud-playground.vercel.app)
-[![Checkpoints](https://img.shields.io/badge/checkpoints-274-f28b3c?style=for-the-badge&labelColor=0d1014)](https://huggingface.co/torch-pointcloud)
-[![Backend](https://img.shields.io/badge/backend-none-3ccf7a?style=for-the-badge&labelColor=0d1014)](#how-it-works)
+Live: <https://pointcloud-playground.vercel.app> · License: [Apache-2.0](LICENSE)
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square)](LICENSE)
-[![React 19](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=white)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Vite](https://img.shields.io/badge/Vite-646cff?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
-[![Pyodide](https://img.shields.io/badge/Pyodide-Python_in_WebAssembly-654ff0?style=flat-square&logo=webassembly&logoColor=white)](https://pyodide.org)
-[![NumPy](https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white)](https://numpy.org)
-[![Hugging Face](https://img.shields.io/badge/weights-torch--pointcloud-ffcc4d?style=flat-square)](https://huggingface.co/torch-pointcloud)
-[![GitHub stars](https://img.shields.io/github/stars/mikayelgr/pointcloud-playground?style=flat-square&logo=github)](https://github.com/mikayelgr/pointcloud-playground/stargazers)
+<img src="docs/media/hero.gif" width="100%" alt="Five objects, each point coloured by the part predicted by the pretrained DGCNN ShapeNetPart checkpoint">
 
-<br>
+*Part labels predicted by the DGCNN ShapeNetPart checkpoint, using the same numpy code the site runs.*
 
-<img src="docs/media/hero.gif" width="100%" alt="Five objects spinning, each point coloured by the part a DGCNN network assigned it: lamp base, shade and tube; chair back, seat and legs; guitar head, neck and body; car roof, body and wheels; table top and leg">
+## Contents
 
-<sub>Not a mock-up: every colour above is a part label predicted by the pretrained DGCNN ShapeNetPart checkpoint, running on the same numpy code the site runs.</sub>
+- [Tasks](#tasks)
+- [Models](#models)
+- [Input formats](#input-formats)
+- [Running locally](#running-locally)
+- [Deployment](#deployment)
+- [Architecture](#architecture)
+- [Using an exported segmenter](#using-an-exported-segmenter)
+- [Limitations](#limitations)
+- [Credits](#credits)
 
-**[Try it live →](https://pointcloud-playground.vercel.app)** &nbsp;·&nbsp; [What it does](#what-you-can-do) &nbsp;·&nbsp; [How it works](#how-it-works) &nbsp;·&nbsp; [Run locally](#run-it-locally)
+## Tasks
 
-</div>
+| Tab | Route | Description |
+|---|---|---|
+| Recognize | `#/recognize` | Classification into ModelNet40 (40 classes) or ScanObjectNN (15 classes). For max-pool networks such as PointNet, the critical-point set that determines the prediction is highlighted. |
+| Complete | `#/complete` | Point-MAE masks up to 90% of the patches (random, one contiguous block, or a planar cut) and reconstructs them. The Chamfer error is reported next to a baseline that places each hidden point at its patch centre. |
+| Segment | `#/segment` | Per-point part labels for the 16 ShapeNetPart categories, or with a user-trained segmenter. Gallery mode processes a directory in bulk (see below). |
+| Train | `#/train` | Paint part labels on your own objects and fit a segmentation head on frozen Point-MAE features in the browser. The result can be applied to new objects and exported as a `.pkl`. |
+| Models | `#/models` | All 274 torch-pointcloud checkpoints, filterable by family, task and dataset. Any checkpoint can be cached in browser storage. |
+| Weights | `#/weights` | Every tensor of a loaded checkpoint: name, shape, dtype and parameter count. |
+| Credits | `#/credits` | Papers, datasets, software and services used, with licenses. |
 
----
+Each tab has its own route, so browser history, reloads and bookmarks work.
 
-Drop a `.obj`, `.ply`, `.stl` or `.glb` (or a whole folder of them) onto the page. Seconds later a pretrained **PointNet, DGCNN, Point-MAE** or one of 12 other networks tells you what it is, splits it into parts, or rebuilds the 70% of it that was hidden. Everything happens **inside your browser tab**: the models are written in Python, the Python runs in WebAssembly, and your files never leave your machine.
+**Masked reconstruction example.** `point-mae-base.pretrain` with 44 of 64 patches hidden:
 
-<table>
-<tr>
-<td align="center" width="25%"><h2>274</h2>pretrained checkpoints<br>browsable</td>
-<td align="center" width="25%"><h2>42</h2>of them run<br>in your tab</td>
-<td align="center" width="25%"><h2>10</h2>architecture families,<br>ported to numpy</td>
-<td align="center" width="25%"><h2>0</h2>servers, uploads<br>or accounts</td>
-</tr>
-</table>
+<img src="docs/media/complete.gif" width="100%" alt="Point-MAE with 44 of 64 patches hidden: the full object, the visible input, and the reconstruction">
 
-## What you can do
+| Object | Point-MAE (Chamfer ×10³) | Baseline (Chamfer ×10³) |
+|---|---|---|
+| Chair | 1.31 | 15.7 |
+| Airplane | 1.15 | 12.9 |
 
-### Recognize: "what is this?"
+**Batch segmentation.** Gallery mode shows the loaded files (or one folder) as thumbnails, optionally grouped by folder. Object type and up axis can be set for a selection or for all visible items. *Download results* writes a `.zip` containing:
 
-Classify any object into the 40 ModelNet40 categories (or the 15 of ScanObjectNN). For max-pool networks like PointNet, the page also lights up the **critical points**: the few hundred points that actually decided the answer.
+- `labels/`: one labeled `.ply` per object, keeping the input folder structure
+- `renders/`: one coloured `.png` per object in a flat folder; name collisions are prefixed with the distinguishing folder (e.g. `a1b2_model_normalized.png`)
+- `summary.csv`: per-file results and the matching render
+- `parts.json`: part names and colours
 
-<img src="docs/media/recognize.png" width="100%" alt="PointNet classifying a chair (90.6%), airplane (90.0%), lamp (95.7%) and car (84.7%), each with its critical points highlighted and its top-3 guesses as bars">
+**Custom segmenter.** The Point-MAE encoder stays frozen. Each point is described by its patch features from encoder layers 3, 7 and 11 (1,155 values per point), and a scikit-learn `MLPClassifier` is trained on the painted points. On procedural chairs (back, seat, leg, arm), training on 5 painted objects gave 97% point accuracy on an unseen chair.
 
-### Complete: Point-MAE rebuilds what it can't see
+## Models
 
-Hide up to 90% of an object (random patches, one block, or cut off the top) and watch the self-supervised **Point-MAE** reconstruct the missing geometry from what's left. The page reports the reconstruction error next to a naive baseline, so you can see it is actually inferring shape, not guessing.
+15 networks run in the page, as 42 of the 274 checkpoints (several networks are available trained on more than one dataset). They cover ten families: PointNet, PointNet++, DGCNN, PCT, PointMLP, PointNeXt, Point-MAE, ACT, PCP-MAE and Point-BERT. Each port is checked against the original checkpoint. The remaining checkpoints, mostly indoor and outdoor scene models, can be browsed and cached but are not ported yet; see [PLAN.md](PLAN.md).
 
-<img src="docs/media/complete.gif" width="100%" alt="Point-MAE with 44 of 64 patches hidden: the full chair and airplane, what the model sees, and the model's rebuilt points in orange">
+## Input formats
 
-<sub>Real output of the <code>point-mae-base.pretrain</code> checkpoint with 70% of patches hidden. Chamfer error ×10³: <b>1.31</b> on the chair and <b>1.15</b> on the airplane, against <b>15.7</b> and <b>12.9</b> for the baseline.</sub>
+`.obj .ply .stl .off .glb .gltf .xyz .npy .npz .pcd .txt .csv .pts`
 
-### Segment: every point gets a part
+Files or whole folders (including sub-folders) can be dropped anywhere on the page, or added with *Add 3D files* / *Add a folder*. There is no size limit. Within a folder, non-geometry files (materials, textures) are skipped and duplicates are ignored. Folder names such as `chair`, or ShapeNet synset ids such as `03001627`, set the part category. Each file is stored under its own random id, so two files may share a name. Removing a file also removes its painted labels.
 
-Wings, tails, legs, seats, shades, handles: label every point with the ShapeNetPart models. Switch to **Gallery** mode to segment a whole folder at once, spread over several workers, then download a `.zip` with labeled `.ply` files, renders, `summary.csv` and `parts.json`.
+## Running locally
 
-<img src="docs/media/segment.png" width="100%" alt="DGCNN part segmentation of a chair, lamp, guitar, car, table and mug, with a colour legend of parts under each">
-
-### Train: teach it *your* parts
-
-The pretrained models only know 16 categories. The Train tab removes that limit. Paint parts on a handful of your own objects and train a segmenter **in the browser** on frozen Point-MAE features, then let it pre-paint new objects. Export it as a `.pkl` for your own Python code.
-
-<img src="docs/media/train.svg" width="100%" alt="Train tab pipeline: paint up to 8 parts, frozen Point-MAE encoder, 1,155 features per point, scikit-learn MLP head reaching 97% on an unseen chair">
-
-### And more
-
-<details>
-<summary><b>Every tab, in detail</b></summary>
-
-
-| Tab | What happens |
-|---|---|
-| **Recognize** | Classifies an object into one of 40 ModelNet40 categories (or 15 ScanObjectNN ones). For max-pool networks it highlights the "critical points" that decide the answer. |
-| **Complete** | Point-MAE hides up to 90% of an object's patches (at random, as one block, or by cutting off the top) and rebuilds them. The page reports the reconstruction error next to a naive baseline. |
-| **Segment** | Labels every point with a part (wing, tail, seat, leg…) using the ShapeNetPart models, or with your own trained segmenter. **Gallery** mode shows all your files (or one folder) as a grid of thumbnails, optionally grouped by folder, and segments them in bulk. **Batch settings** set the object type and up axis of the selected cards (or of all shown) at once. **Download results** saves a .zip with one labeled .ply per object under `labels/` (keeping your folder structure), every colored render (.png) side by side in one flat `renders/` folder (files with the same name get the folder that tells them apart in front, e.g. `a1b2_model_normalized.png`), `summary.csv` (which maps each file to its render) and `parts.json`. |
-| **Train** | Paint your own parts on your own objects, train a segmenter on frozen Point-MAE features in the browser, then let it pre-paint new objects. Download the trained segmenter as a `.pkl` file. |
-| **Models** | All 274 torch-pointcloud checkpoints, with filters. Each one can be saved into browser storage. |
-| **Weights** | Every tensor of a loaded checkpoint: name, shape, type and parameter count. |
-| **Credits** | The papers, datasets, software and services this is built on, with licenses. |
-
-Each tab has its own address (`#/recognize`, `#/complete`, `#/segment`, `#/train`, `#/models`, `#/weights`, `#/credits`), so back/forward, reload and bookmarks work.
-
-You can drag your own files (`.obj .ply .stl .off .glb .gltf .xyz .npy .npz .pcd .txt .csv .pts`), or whole folders with sub-folders, anywhere onto the page, or pick them with **Add 3D files** / **Add a folder**. There is no file size limit. Inside a folder, other files (materials, textures) are skipped, files already added are not added twice, and folder names like `chair` or ShapeNet ids like `03001627` set the part category. They stay in your browser, each under its own random id (two files may share a name), and can be removed from any tab, including the Train tab's object list. Removing a file also removes the paint on it.
-
-15 networks run in the page, as 42 of the 274 checkpoints (several networks come trained on more than one dataset). They cover ten families: PointNet, PointNet++, DGCNN, PCT, PointMLP, PointNeXt, Point-MAE, ACT, PCP-MAE and Point-BERT. Each forward pass is a numpy port, checked against the original checkpoints. The rest, mostly indoor and outdoor scene models, can be browsed and saved but are not ported yet. See [PLAN.md](PLAN.md).
-
-
-</details>
-
-## Run it locally
-
-Needs Node.js 20 or newer. The interface is React + TypeScript, built with [Vite](https://vite.dev).
+Requires Node.js 20 or newer.
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173, reloads as you edit
-npm run build      # type-checks, then builds the static site into dist/
-npm run preview    # serves dist/ to try the production build
+npm run dev        # http://localhost:5173
+npm run build      # type-check, then build the static site into dist/
+npm run preview    # serve dist/
 ```
 
-Pyodide comes from the jsDelivr CDN and trimesh from PyPI at runtime; Plotly is bundled and loaded on first use. The first visit downloads the Python runtime (Pyodide, numpy, trimesh: about 40 MB). Each model is downloaded the first time you use it (3–118 MB). Training a segmenter adds scikit-learn the first time (about 30 MB). The browser keeps all of these.
+At runtime, Pyodide is loaded from jsDelivr and trimesh from PyPI; Plotly is bundled and loaded on first use. Approximate first-use downloads, all cached by the browser afterwards:
 
-## Deploy
+| Component | Size |
+|---|---|
+| Pyodide, numpy, trimesh | ~40 MB |
+| Each model checkpoint | 3–118 MB |
+| scikit-learn (Train tab only) | ~30 MB |
 
-`npm run build` produces a static site in `dist/`. On Vercel, import the repository: it detects Vite and uses `npm run build` with `dist` as the output directory. Any other static host works too (GitHub Pages, Netlify, an S3 bucket). No special headers are needed: the app does not rely on `SharedArrayBuffer`.
+## Deployment
 
-Page views are counted with [Vercel Web Analytics](https://vercel.com/docs/analytics): enable **Analytics** in the Vercel project, and the script tag in `index.html` (`/_vercel/insights/script.js`) starts reporting after the next deploy. On any other host that path doesn't exist, so the tag does nothing.
+`npm run build` produces a static site in `dist/`, which can be served from any static host (Vercel, GitHub Pages, Netlify, S3). On Vercel, importing the repository is enough: it detects Vite and uses `dist` as the output directory. No special headers are required; the app does not use `SharedArrayBuffer`.
 
-## How it works
+Page views are counted with [Vercel Web Analytics](https://vercel.com/docs/analytics) when it is enabled for the project. On other hosts the `/_vercel/insights/script.js` tag in `index.html` does nothing.
 
-<img src="docs/media/architecture.svg" width="100%" alt="Architecture: a React main thread sends run_op calls to a Pyodide compute worker running numpy ports of the networks; helper and thumbnail workers share bulk jobs; weights and files live in Cache Storage, downloaded once from Hugging Face; there is no backend">
+## Architecture
 
+<img src="docs/media/architecture.svg" width="100%" alt="Architecture: the React main thread sends run_op calls to a Pyodide compute worker running numpy ports of the networks; helper and thumbnail workers share bulk jobs; weights and files live in Cache Storage, downloaded once from Hugging Face">
 
-- **React UI, Python workers.** The interface is React + TypeScript ([src/](src)); a small global store ([src/core/store.ts](src/core/store.ts)) holds the state, and the async logic in [src/core/](src/core) updates it. Everything heavy runs in a Pyodide Web Worker ([src/core/py.worker.ts](src/core/py.worker.ts) loading [py/worker.py](py/worker.py)) with numpy, trimesh and scikit-learn, so the page never freezes while a model runs. The page calls one worker function, `run_op(op, args)`, and gets back a small JSON summary plus Plotly traces. Gallery thumbnails are drawn by 1–2 extra workers ([py/thumbs.py](py/thumbs.py)). Pyodide's numpy is single-threaded, so the slow jobs are spread over workers: **Segment all** runs on the compute worker plus up to 2 helper compute workers (none below 6 cores or on low-memory devices; started one after another, only when Segment all is pressed, each loading the model from browser storage; thumbnails pause meanwhile), one object per worker at a time, and helpers hand their results to the exporting worker through Cache Storage. Imported files are checked on the thumbnail workers side by side too. To keep the page smooth, worker results are applied to the page at most once per frame and gallery cards re-render only when their own data changes.
-- **No flashes.** The page is dark from its first frame (inline style), the tab in the address is known before the first render, and every tab stays laid out while hidden, so switching tabs never remounts or re-lays out a 3D view.
-- **Models in numpy.** [py/nets.py](py/nets.py) and [py/pointmae.py](py/pointmae.py) re-implement the forward passes and load the `safetensors` weights directly.
-- **Storage.** Model weights, your files and your trained segmenter live in the browser's Cache Storage; settings and painted labels live in localStorage. Nothing is written anywhere else.
-- **Your own segmenter** ([py/segtrain.py](py/segtrain.py)). The pretrained Point-MAE encoder stays frozen. Each point is described by its patch features from encoder layers 3, 7 and 11, and a small scikit-learn MLP learns your parts from the points you painted. In a test on procedural chairs (back, seat, leg, arm), training on 5 painted objects gave 97% correct labels on an unseen chair.
+- **UI.** React + TypeScript ([src/](src)), built with Vite. A small global store ([src/core/store.ts](src/core/store.ts)) holds application state; the async logic in [src/core/](src/core) updates it.
+- **Compute.** All model code runs in a Pyodide Web Worker ([src/core/py.worker.ts](src/core/py.worker.ts), loading [py/worker.py](py/worker.py)) with numpy, trimesh and scikit-learn, so the main thread never blocks. The UI calls a single entry point, `run_op(op, args)`, which returns a JSON summary and Plotly traces.
+- **Networks.** [py/nets.py](py/nets.py) and [py/pointmae.py](py/pointmae.py) re-implement the forward passes and read the `safetensors` weights directly.
+- **Parallelism.** Pyodide's numpy is single-threaded, so bulk jobs are distributed. *Segment all* uses the main compute worker plus up to two helper workers (none on machines with fewer than 6 cores or low memory), started on demand and each loading the model from browser storage. Helpers pass results to the exporting worker through Cache Storage. Gallery thumbnails and import validation run on one or two separate workers ([py/thumbs.py](py/thumbs.py)), which pause during bulk segmentation.
+- **Rendering.** Worker results are applied at most once per frame, and gallery cards re-render only when their own data changes. Every tab stays mounted while hidden, so switching tabs does not re-create 3D views.
+- **Storage.** Model weights, imported files and trained segmenters are kept in Cache Storage; settings and painted labels in localStorage. Nothing is written elsewhere.
+- **Segmenter training.** [py/segtrain.py](py/segtrain.py).
 
-## Limitations
+## Using an exported segmenter
 
-- Part segmentation with the pretrained models covers the 16 ShapeNetPart categories, because that is the only part dataset the published checkpoints were trained on. The Train tab removes that limit for your own objects.
-- Objects are segmented on 2,048 points, so very fine surface detail is coarse.
-- A trained segmenter only knows objects that look and are oriented like the ones you painted.
+*Download segmenter* in the Train tab saves a pickle containing:
 
-## Using a downloaded segmenter
+- `scaler` and `clf`: the scikit-learn scaler and `MLPClassifier`
+- `sklearn_version`: the scikit-learn version used (install the same one to load it)
+- `parts`: part names and colours
+- `encoder`: the Point-MAE checkpoint id
+- `features`: a description of how per-point features are computed
 
-The Train tab's **Download segmenter** button saves one pickle with the scikit-learn `scaler` and `clf` (an `MLPClassifier`), the scikit-learn version it was made with (`sklearn_version`; install the same one to load it), the part names and colours, the encoder checkpoint id, and a `features` entry describing exactly how per-point features are computed. Loading it needs scikit-learn; computing features needs the Point-MAE encoder (see [py/segtrain.py](py/segtrain.py)).
+Loading requires scikit-learn; computing features requires the Point-MAE encoder (see [py/segtrain.py](py/segtrain.py)).
 
 ```python
 import pickle
+
 seg = pickle.load(open("segmenter-back-seat-leg-arm.pkl", "rb"))
 print(seg["parts"], seg["encoder"], seg["features"]["about"])
 labels = seg["clf"].predict(seg["scaler"].transform(features))  # features: [N, 1155]
 ```
 
+## Limitations
+
+- Pretrained part segmentation covers only the 16 ShapeNetPart categories, the only part dataset the published checkpoints were trained on. The Train tab can be used for other objects.
+- Objects are segmented at 2,048 points, so fine surface detail is lost.
+- A trained segmenter generalises only to objects similar in shape and orientation to the ones it was trained on.
+
 ## Credits
 
 The full list, with paper links and licenses, is on the site's Credits page (`#/credits`).
 
-- Checkpoints: [torch-pointcloud](https://huggingface.co/torch-pointcloud), converted from the original authors' releases (each model card links the paper and the original code).
-- Architectures: PointNet, PointNet++, DGCNN, PCT, PointMLP, PointNeXt, Point-BERT, Point-MAE, ACT, PCP-MAE (papers linked on the Credits page).
-- Datasets: ModelNet40, ScanObjectNN, ShapeNet / ShapeNetPart. The Stanford bunny comes from the Stanford 3D Scanning Repository via [common-3d-test-models](https://github.com/alecjacobson/common-3d-test-models).
-- Software: [React](https://react.dev) (MIT), [Vite](https://vite.dev) (MIT), [TypeScript](https://www.typescriptlang.org) (Apache-2.0), [Pyodide](https://pyodide.org) (MPL-2.0), [NumPy](https://numpy.org) (BSD-3), [scikit-learn](https://scikit-learn.org) (BSD-3), [trimesh](https://trimesh.org) (MIT), [safetensors](https://github.com/huggingface/safetensors) (Apache-2.0), [Plotly.js](https://plotly.com/javascript/) (MIT). Pyodide served by [jsDelivr](https://www.jsdelivr.com), trimesh by [PyPI](https://pypi.org); checkpoints hosted by [Hugging Face](https://huggingface.co).
+- **Checkpoints:** [torch-pointcloud](https://huggingface.co/torch-pointcloud), converted from the original authors' releases. Each model card links the paper and original code.
+- **Architectures:** PointNet, PointNet++, DGCNN, PCT, PointMLP, PointNeXt, Point-BERT, Point-MAE, ACT, PCP-MAE.
+- **Datasets:** ModelNet40, ScanObjectNN, ShapeNet / ShapeNetPart. The Stanford bunny is from the Stanford 3D Scanning Repository via [common-3d-test-models](https://github.com/alecjacobson/common-3d-test-models).
+- **Software:** [React](https://react.dev) (MIT), [Vite](https://vite.dev) (MIT), [TypeScript](https://www.typescriptlang.org) (Apache-2.0), [Pyodide](https://pyodide.org) (MPL-2.0), [NumPy](https://numpy.org) (BSD-3), [scikit-learn](https://scikit-learn.org) (BSD-3), [trimesh](https://trimesh.org) (MIT), [safetensors](https://github.com/huggingface/safetensors) (Apache-2.0), [Plotly.js](https://plotly.com/javascript/) (MIT). Pyodide is served by [jsDelivr](https://www.jsdelivr.com), trimesh by [PyPI](https://pypi.org), and checkpoints are hosted by [Hugging Face](https://huggingface.co).
+
+README figures are rendered from the project's own numpy ports running the torch-pointcloud checkpoints on the built-in procedural shapes.
 
 ## License
 
-Apache-2.0, see [LICENSE](LICENSE). The pretrained checkpoints, datasets and libraries keep their own licenses (listed on the Credits page).
-
----
-
-<div align="center">
-
-**If this made you go "wait, that runs in my browser?", consider leaving a star. It helps other people find it.**
-
-<sub>README figures are rendered from real model outputs: the project's own numpy ports running the torch-pointcloud checkpoints on the built-in procedural shapes.</sub>
-
-</div>
+Apache-2.0; see [LICENSE](LICENSE). Pretrained checkpoints, datasets and libraries keep their own licenses, listed on the Credits page.
