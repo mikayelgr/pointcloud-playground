@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 580" width="1200" height="580" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1" fill="#1e2530"/></pattern>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#16202c"/><stop offset="1" stop-color="#0d1014"/></linearGradient>
+    <marker id="a-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4e9cf5"/></marker>
+    <marker id="a-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f28b3c"/></marker>
+    <marker id="a-mute" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8e99aa"/></marker>
+    <style>
+      .t{fill:#e8ecf2;font-size:16px;font-weight:700}
+      .s{fill:#8e99aa;font-size:13px}
+      .m{fill:#c9d2df;font-size:12.5px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+      .f{fill:#c9d2df;font-size:12.5px}
+      .fn{fill:#3ccf7a;font-size:12.5px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+      .k{font-size:11px;font-weight:700;letter-spacing:.08em}
+      .box{fill:#141920;stroke:#262f3c;stroke-width:1.2}
+      .flow{stroke-dasharray:6 6;animation:flow 1.1s linear infinite}
+      @keyframes flow{to{stroke-dashoffset:-12}}
+      .pulse{animation:pulse 2.4s ease-in-out infinite}
+      @keyframes pulse{50%{opacity:.35}}
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="1199" height="579" rx="20" fill="url(#glow)" stroke="#262f3c"/>
+  <rect x="0.5" y="0.5" width="1199" height="579" rx="20" fill="url(#dots)"/>
+
+  <!-- the browser tab -->
+  <rect x="28" y="28" width="816" height="524" rx="16" fill="#0f1318" stroke="#2c4f7a" stroke-width="1.4" stroke-dasharray="7 6"/>
+  <circle cx="52" cy="50" r="5" fill="#f06a6a"/><circle cx="70" cy="50" r="5" fill="#e5c04b"/><circle cx="88" cy="50" r="5" fill="#3ccf7a"/>
+  <text x="108" y="55" class="s" style="fill:#c9d2df;font-weight:600">your browser tab: everything below runs here</text>
+
+  <!-- main thread -->
+  <rect x="52" y="76" width="768" height="92" rx="12" class="box"/>
+  <rect x="52" y="76" width="5" height="92" rx="2" fill="#4e9cf5"/>
+  <text x="76" y="102" class="k" fill="#4e9cf5">MAIN THREAD</text>
+  <text x="76" y="126" class="t">React 19 + TypeScript interface</text>
+  <text x="76" y="150" class="s">Tabs, Plotly 3D views, drag-and-drop of whole folders, downloads. It never runs Python, so it never freezes.</text>
+
+  <!-- messages -->
+  <path d="M400 172 V 226" stroke="#4e9cf5" stroke-width="2" fill="none" marker-end="url(#a-blue)" class="flow"/>
+  <text x="412" y="204" class="m">run_op(op, args)</text>
+  <path d="M600 226 V 172" stroke="#f28b3c" stroke-width="2" fill="none" marker-end="url(#a-orange)" class="flow"/>
+  <text x="612" y="204" class="m">{ meta, Plotly traces }</text>
+
+  <!-- workers -->
+  <rect x="52" y="232" width="236" height="170" rx="12" class="box"/>
+  <text x="72" y="258" class="k" fill="#9c8cf2">HELPER WORKERS</text>
+  <text x="72" y="284" class="t">Segment all</text>
+  <text x="72" y="306" class="s">Up to 2 extra Pyodide</text>
+  <text x="72" y="324" class="s">workers share bulk jobs.</text>
+  <text x="72" y="356" class="t">Thumbnails ×1–2</text>
+  <text x="72" y="378" class="s">numpy-drawn gallery cards.</text>
+
+  <rect x="304" y="232" width="516" height="170" rx="12" class="box"/>
+  <rect x="304" y="232" width="5" height="170" rx="2" fill="#3ccf7a"/>
+  <text x="328" y="258" class="k" fill="#3ccf7a">COMPUTE WORKER · PYODIDE (CPYTHON → WEBASSEMBLY)</text>
+  <text x="328" y="284" class="t">Real pretrained networks, ported to numpy</text>
+  <text x="328" y="314" class="fn">nets.py</text><text x="432" y="314" class="f">PointNet · PointNet++ · DGCNN · PCT · PointMLP · PointNeXt</text>
+  <text x="328" y="338" class="fn">pointmae.py</text><text x="432" y="338" class="f">Point-MAE · ACT · PCP-MAE · Point-BERT</text>
+  <text x="328" y="362" class="fn">segtrain.py</text><text x="432" y="362" class="f">train your own part segmenter (scikit-learn)</text>
+  <text x="328" y="386" class="fn">shapes.py</text><text x="432" y="386" class="f">.obj .ply .stl .glb .npy .pcd … read with trimesh</text>
+
+  <!-- storage -->
+  <rect x="52" y="420" width="236" height="110" rx="12" class="box"/>
+  <text x="72" y="446" class="k" fill="#e5c04b">LOCALSTORAGE</text>
+  <text x="72" y="472" class="t">Settings</text>
+  <text x="72" y="496" class="s">and the parts you painted,</text>
+  <text x="72" y="514" class="s">one compact string per file.</text>
+
+  <rect x="304" y="420" width="516" height="110" rx="12" class="box"/>
+  <rect x="304" y="420" width="5" height="110" rx="2" fill="#e5c04b"/>
+  <text x="328" y="446" class="k" fill="#e5c04b">CACHE STORAGE</text>
+  <text x="328" y="472" class="t">Model weights · your 3D files · your trained segmenter</text>
+  <text x="328" y="496" class="s">Downloaded once, then read by the workers straight from storage,</text>
+  <text x="328" y="514" class="s">so no large buffers ever cross between threads.</text>
+  <path d="M560 416 V 406" stroke="#8e99aa" stroke-width="1.6" marker-end="url(#a-mute)"/>
+
+  <!-- outside world -->
+  <rect x="876" y="76" width="296" height="128" rx="12" fill="#1a1414" stroke="#5a2a2a" stroke-width="1.2"/>
+  <text x="898" y="102" class="k" fill="#f06a6a">YOUR BACKEND</text>
+  <text x="898" y="134" class="t" style="font-size:26px">none.</text>
+  <text x="898" y="162" class="s">No server, no upload, no account.</text>
+  <text x="898" y="182" class="s">Your files never leave your machine.</text>
+
+  <rect x="876" y="232" width="296" height="110" rx="12" class="box"/>
+  <text x="898" y="258" class="k" fill="#8e99aa">JSDELIVR · PYPI</text>
+  <text x="898" y="284" class="t">Python runtime</text>
+  <text x="898" y="306" class="s">Pyodide, numpy, trimesh; scikit-learn</text>
+  <text x="898" y="324" class="s">on first training. Cached after that.</text>
+  <path d="M872 300 H 830" stroke="#8e99aa" stroke-width="2" marker-end="url(#a-mute)" class="flow"/>
+
+  <rect x="876" y="420" width="296" height="110" rx="12" class="box"/>
+  <rect x="876" y="420" width="5" height="110" rx="2" fill="#f28b3c"/>
+  <text x="898" y="446" class="k" fill="#f28b3c">HUGGING FACE · TORCH-POINTCLOUD</text>
+  <text x="898" y="472" class="t">274 checkpoints</text>
+  <text x="898" y="496" class="s">.safetensors + config.json, 3–118 MB,</text>
+  <text x="898" y="514" class="s">fetched on first use only.</text>
+  <path d="M872 475 H 830" stroke="#f28b3c" stroke-width="2" marker-end="url(#a-orange)" class="flow"/>
+</svg>
