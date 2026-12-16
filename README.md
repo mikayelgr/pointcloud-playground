@@ -125,34 +125,6 @@ Page views are counted with [Vercel Web Analytics](https://vercel.com/docs/analy
 - **Storage.** Model weights, your files and your trained segmenter live in the browser's Cache Storage; settings and painted labels live in localStorage. Nothing is written anywhere else.
 - **Your own segmenter** ([py/segtrain.py](py/segtrain.py)). The pretrained Point-MAE encoder stays frozen. Each point is described by its patch features from encoder layers 3, 7 and 11, and a small scikit-learn MLP learns your parts from the points you painted. In a test on procedural chairs (back, seat, leg, arm), training on 5 painted objects gave 97% correct labels on an unseen chair.
 
-## Project layout
-
-```
-index.html                 entry page (Vite)
-public/favicon.svg         the logo
-src/main.tsx, App.tsx      React entry and the app shell: header, tabs, status bar, drop zone
-src/components/            Home, Recognize / Complete / Segment, Gallery, Train, Models, Weights, Credits
-src/core/store.ts          global state (useSyncExternalStore), status / progress / busy
-src/core/engine.ts         the page's side of the Python workers
-src/core/py.worker.ts      Web Worker: boots Pyodide, loads the Python sources below
-src/core/catalog.ts        model list from Hugging Face, downloads, loading models
-src/core/files.ts          your files: import (files, folders, drops), names, categories, removal
-src/core/runner.ts         the three demos (one run at a time)
-src/core/gallery.ts        gallery: bulk segmentation, parallel thumbnails, batch settings, export
-src/core/train.ts          painting, training and pre-painting your own segmenter
-src/core/art.ts            the home page's animated point clouds (procedural shapes, canvas renderer; no model)
-src/data/                  checkpoint sizes / scores and shape constants
-src/styles.css             all styling
-py/worker.py               compute worker: runs models, reads files, trains
-py/thumbs.py               thumbnail worker: a few run side by side to draw gallery previews
-py/nets.py                 PointNet, PointNet++, DGCNN, PCT, PointMLP, PointNeXt in numpy
-py/pointmae.py             Point-MAE / ACT / PCP-MAE / Point-BERT in numpy
-py/segtrain.py             custom part segmenter: frozen Point-MAE features + scikit-learn head
-py/gallery.py              gallery thumbnails (numpy-drawn PNGs) and the bulk-results .zip
-py/shapes.py               procedural example shapes and 3D file import (trimesh)
-PLAN.md             status, design notes and what is left to port
-```
-
 ## Limitations
 
 - Part segmentation with the pretrained models covers the 16 ShapeNetPart categories, because that is the only part dataset the published checkpoints were trained on. The Train tab removes that limit for your own objects.
