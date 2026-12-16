@@ -1,4 +1,0 @@
-# Page thread: py/main.py in MicroPython (starts in a fraction of a second, no numpy).
-[files]
-"./py/meta.py" = "./meta.py"
-"./py/uidata.py" = "./uidata.py"

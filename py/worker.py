@@ -1,18 +1,20 @@
-"""Compute engine: runs in a background Web Worker (PyScript worker, Pyodide + numpy), so the page never freezes.
+"""Compute engine: runs in a background Web Worker (Pyodide + numpy, started by src/core/py.worker.ts), so the page
+never freezes.
 
-The page thread (main.py, MicroPython) owns the UI, the downloads and browser storage. It calls `run_op(op, args_json)`
-and gets back a JS object {meta: JSON string, fig: Plotly traces or null}. The traces are converted to JS here, so the
-big point arrays travel straight to Plotly without passing through the page's Python. Weights and the user's files
-are read here directly from Cache Storage (the page stored them there), so no large buffers cross between threads.
+The page (React, src/) owns the UI, the downloads and browser storage. It calls `run_op(op, args_json)` and gets back
+a JS object {meta: JSON string, fig: Plotly traces or null}. The traces are converted to JS here, so the big point
+arrays go straight to Plotly. Weights and the user's files are read here directly from Cache Storage (the page stored
+them there), so no large buffers cross between threads.
 """
 import json
 import time
 
 import numpy as np
-from js import Object, Response, caches
+from js import URL, Blob, Object, Response, caches
 from pyodide.ffi import to_js
 from pyodide.http import pyfetch
 
+import gallery
 import nets
 import pointmae
 import segtrain
@@ -24,11 +26,14 @@ HEAT = [[0, "#1e2a3b"], [0.45, "#3f7fd0"], [0.8, "#8cc4ff"], [1, "#ffd166"]]
 DEPTH = [[0, "#2f5f9e"], [1, "#9fd0ff"]]
 
 models = {}  # model id -> built model (kept for the whole visit)
-parsed = {}  # (file url, seed) -> read_file() result
+parsed = {}  # (file url, seed) -> read_file() result, most recent last (bounded: a folder may hold hundreds of files)
+PARSED_CACHE = 48
 bunny = {}
 views = {}  # source key -> the fixed 2048 points an object is labeled / segmented on
 feats = {}  # source key -> frozen Point-MAE features of those points (float16), most recent last
 train = {"trainer": None, "head": None, "head_url": None}
+results = {}  # (file url, result key) -> a gallery segmentation of that file with one model (points, labels, names / colors), for export
+thumbs = {}  # (file url, "preview" | "seg|<result key>") -> blob: URL of that gallery thumbnail
 FEAT_CACHE = 40
 
 
@@ -45,9 +50,12 @@ async def points_of(src):
     """src: {"shape", "seed"} | {"file": url, "name", "up", "cat", "seed"} | {"bunny": 1}  ->  (points, info dict)"""
     if "file" in src:
         key = (src["file"], src["seed"])
-        if key not in parsed:
-            parsed[key] = shapes.read_file(src["name"], await cached_bytes(src["cache"], src["file"]), seed=src["seed"])
-        r = parsed[key]
+        r = parsed.pop(key, None)
+        if r is None:
+            r = shapes.read_file(src["name"], await cached_bytes(src["cache"], src["file"]), seed=src["seed"])
+        parsed[key] = r  # (re)insert as most recent
+        while len(parsed) > PARSED_CACHE:
+            parsed.pop(next(iter(parsed)))
         pts, nrm = r["points"], r["normals"]
         if src.get("up") == "z":
             pts = shapes.z_to_y_up(pts)
@@ -113,6 +121,13 @@ async def op_read_file(a):
 async def op_forget_file(a):
     for k in [k for k in parsed if k[0] == a["file"]]:
         parsed.pop(k)
+    for k in [k for k in results if k[0] == a["file"]]:
+        results.pop(k)
+    for k in [k for k in thumbs if k[0] == a["file"]]:
+        URL.revokeObjectURL(thumbs.pop(k))
+    for k in [k for k in views if json.loads(k).get("file") == a["file"]]:
+        views.pop(k)
+        feats.pop(k, None)
     return {}, None
 
 
@@ -164,7 +179,7 @@ async def op_reconstruct(a):
     return meta, traces
 
 
-async def op_partseg(a):
+async def partseg_of(a):
     m = model(a)
     pts, g = await points_of(a["src"])
     cat = g["snp"]
@@ -172,7 +187,11 @@ async def op_partseg(a):
         raise ValueError("Part models only know the 16 ShapeNetPart categories; pick another object")
     t0 = time.time()
     r = m.partseg(pts, cat, normals=g["normals"]) if isinstance(m, nets.Net) else m.partseg(pts, cat)
-    dt = time.time() - t0
+    return r, g, cat, time.time() - t0
+
+
+async def op_partseg(a):
+    r, g, cat, dt = await partseg_of(a)
     traces = [cloud(r["points"][r["labels"] == i], PAL[i % 8], n, 3) for i, n in enumerate(r["parts"])]
     cnt = np.bincount(r["labels"], minlength=len(r["parts"]))
     meta = {"category": pointmae.SHAPENETPART[cat][0], "parts": [[n, int(cnt[i])] for i, n in enumerate(r["parts"])],
@@ -180,15 +199,13 @@ async def op_partseg(a):
     return meta, [t for t in traces if t["x"]]
 
 
+preview_points = gallery.preview_points  # same density as the part models' input, same framing as a result
+
+
 async def op_preview(a):
     """Just the object, unlabeled (shown while the user picks a category)."""
     pts, g = await points_of(a["src"])
-    pts = np.asarray(pts, np.float64)
-    if len(pts) > 2048:  # same density as the part models' input
-        pts = pts[np.random.default_rng(0).choice(len(pts), 2048, replace=False)]
-    pts = pts - pts.mean(0)  # same framing as the result: centered, scaled into the unit sphere
-    pts = pts / max(float(np.linalg.norm(pts, axis=1).max()), 1e-9)
-    return {"label": g["label"]}, [shaded(pts)]
+    return {"label": g["label"]}, [shaded(preview_points(pts))]
 
 
 async def op_tensors(a):
@@ -219,12 +236,15 @@ async def view_of(src):
     return views[k]
 
 
-async def feats_of(enc_id, src):
+async def feats_of(enc_id, src, keep=True):
+    """keep=False (bulk runs): use the cached features if there are any, but don't push the training objects out."""
     k = src_key(src)
     if k in feats:
         f = feats.pop(k)
     else:
         f = segtrain.point_features(model({"id": enc_id}), await view_of(src)).astype(np.float16)
+        if not keep:
+            return f
     feats[k] = f  # (re)insert as most recent
     while len(feats) > FEAT_CACHE:
         feats.pop(next(iter(feats)))
@@ -349,11 +369,88 @@ async def op_custom_seg(a):
     return meta, [t for t in traces if t["x"]]
 
 
+# ------------------------------------------------------------------------------------------ gallery (bulk)
+def thumb_url(file, kind, png):
+    """A blob: URL for a PNG. Made here, so the image bytes never pass through the page's Python; the page's <img> can
+    load it (same origin) for as long as this worker lives. The file's previous thumbnail of the same kind is released."""
+    old = thumbs.pop((file, kind), None)
+    if old:
+        URL.revokeObjectURL(old)
+    url = URL.createObjectURL(Blob.new(to_js([to_js(png)]), to_js({"type": "image/png"}, dict_converter=Object.fromEntries)))
+    thumbs[(file, kind)] = url
+    return url
+
+
+async def op_gallery_item(a):
+    """One gallery card: a PNG thumbnail (as a blob: URL, meta["img"]) and a short summary.
+    mode "preview": the object as is; "partseg": a pretrained part model; "custom": the user's segmenter.
+    Segmentations are kept per file for op_gallery_export."""
+    src, mode, size = a["src"], a["mode"], int(a.get("size", 224))
+    if mode == "preview":
+        pts, g = await points_of(src)
+        return {"label": g["label"], "img": thumb_url(src["file"], "preview", gallery.thumb_plain(preview_points(pts), size))}, None
+    if mode == "partseg":
+        r, g, cat, dt = await partseg_of(a)
+        pts, lab, names, colors, category = r["points"], r["labels"], list(r["parts"]), PAL, pointmae.SHAPENETPART[cat][0]
+    else:
+        head = await head_of(a)
+        pts = await view_of(src)
+        t0 = time.time()
+        lab, _ = head.predict(pts, await feats_of(a["enc"], src, keep=False))
+        dt, names, colors, category = time.time() - t0, a["names"], a["colors"], None
+    lab = np.asarray(lab, np.int64)
+    cnt = np.bincount(lab, minlength=len(names))
+    # one result per file and model (the key): switching models in the gallery and back finds every earlier result
+    res = {"key": a["key"], "pts": np.asarray(pts, np.float32), "labels": lab.astype(np.int16), "names": names,
+           "colors": list(colors), "category": category, "model": a.get("model_name", "")}
+    results[(src["file"], a["key"])] = res
+    if a.get("share"):  # a helper worker: leave the result in Cache Storage, where the exporting worker finds it
+        await (await caches.open(src["cache"])).put(a["share"], Response.new(to_js(gallery.pack_result(res))))
+    meta = {"parts": [[n, int(cnt[i])] for i, n in enumerate(names)], "n": int(len(lab)), "category": category, "dt": dt,
+            "img": thumb_url(src["file"], "seg|" + a["key"], gallery.thumb_parts(pts, lab, colors, size))}
+    return meta, None
+
+
+async def op_gallery_export(a):
+    """Zip every requested result (one labeled PLY per object, summary.csv, parts.json) into Cache Storage. Results
+    made by helper workers (Segment all runs on several workers) are read from Cache Storage, where they left them."""
+    items = [dict(it, fid=it["file"]) for it in a["items"]]
+    store = await caches.open(a["cache"])
+    for it in items:
+        if (it["fid"], it["key"]) not in results and it.get("res"):
+            resp = await store.match(it["res"])
+            if resp is not None:
+                got = gallery.unpack_result(bytes((await resp.arrayBuffer()).to_py()))
+                if got["key"] == it["key"]:
+                    results[(it["fid"], it["key"])] = got
+    chosen = {it["fid"]: results[(it["fid"], it["key"])] for it in items if (it["fid"], it["key"]) in results}
+    data, n = gallery.export_zip(items, chosen)
+    if not n:
+        raise LookupError("Nothing to export: segment the gallery first")
+    await (await caches.open(a["cache"])).put(a["out"], Response.new(to_js(data)))
+    return {"bytes": len(data), "objects": n}, None
+
+
+async def op_clear_results(a):
+    """Settings: forget every gallery segmentation and its thumbnail (the plain previews stay)."""
+    results.clear()
+    for k in [k for k in thumbs if k[1].startswith("seg|")]:
+        URL.revokeObjectURL(thumbs.pop(k))
+    return {}, None
+
+
+async def op_forget_head(a):
+    """Settings: the trained segmenter was deleted; a new one is read from storage when there is one."""
+    train.update(head=None, head_url=None)
+    return {}, None
+
+
 OPS = {"load": op_load, "drop": op_drop, "read_file": op_read_file, "forget_file": op_forget_file, "classify": op_classify,
        "reconstruct": op_reconstruct, "partseg": op_partseg, "preview": op_preview, "tensors": op_tensors,
        "label_view": op_label_view, "project": op_project, "train_start": op_train_start, "train_add": op_train_add,
        "train_prepare": op_train_prepare, "train_step": op_train_step, "train_finish": op_train_finish, "export_head": op_export_head,
-       "custom_seg": op_custom_seg}
+       "custom_seg": op_custom_seg, "gallery_item": op_gallery_item, "gallery_export": op_gallery_export,
+       "clear_results": op_clear_results, "forget_head": op_forget_head}
 
 
 async def run_op(op, args_json):

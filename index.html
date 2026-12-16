@@ -1,261 +1,133 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<!-- the SITE_URL placeholders below are filled in from vite.config.ts (env VITE_SITE_URL) in dev and build -->
+<title>Point Cloud Playground · Run 3D neural networks in your browser</title>
+<meta name="description" content="Recognize, complete and segment 3D point clouds with pretrained PointNet, DGCNN, Point-MAE and more, running privately in your browser. No uploads, no install.">
+<link rel="canonical" href="%SITE_URL%/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="author" content="mikayelgr">
 <meta name="theme-color" content="#0d1014">
-<title>Point Cloud Playground</title>
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<!-- Open Graph / Twitter: the preview when the link is shared -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Point Cloud Playground">
+<meta property="og:title" content="Point Cloud Playground · Run 3D neural networks in your browser">
+<meta property="og:description" content="Pretrained point cloud networks (%FAMILIES%) that recognize, complete and segment 3D objects, entirely in your browser. Your files never leave your computer.">
+<meta property="og:url" content="%SITE_URL%/">
+<meta property="og:image" content="%SITE_URL%/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Point Cloud Playground: a chair, an airplane and a lamp as 3D point clouds, each colored by its parts">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Point Cloud Playground · Run 3D neural networks in your browser">
+<meta name="twitter:description" content="Recognize, complete and segment 3D point clouds with pretrained PointNet, DGCNN, Point-MAE and more, privately in your browser.">
+<meta name="twitter:image" content="%SITE_URL%/og-image.png">
+<meta name="twitter:image:alt" content="Point Cloud Playground: a chair, an airplane and a lamp as 3D point clouds, each colored by its parts">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "%SITE_URL%/#website",
+      "url": "%SITE_URL%/",
+      "name": "Point Cloud Playground",
+      "description": "Pretrained 3D point cloud neural networks running entirely in the browser.",
+      "inLanguage": "en",
+      "author": { "@id": "%SITE_URL%/#author" }
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "%SITE_URL%/#app",
+      "name": "Point Cloud Playground",
+      "url": "%SITE_URL%/",
+      "image": "%SITE_URL%/og-image.png",
+      "description": "Recognize, complete and segment 3D objects with pretrained point cloud networks (%FAMILIES%), or train your own part segmenter. The models run in the browser with Python in WebAssembly (Pyodide); files are read locally and never uploaded.",
+      "applicationCategory": "EducationalApplication",
+      "applicationSubCategory": "3D deep learning",
+      "operatingSystem": "Any (modern web browser)",
+      "browserRequirements": "Requires JavaScript, WebAssembly and Web Workers (a recent Chrome, Edge, Firefox or Safari).",
+      "inLanguage": "en",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "featureList": [
+        "3D object classification (ModelNet40, ScanObjectNN) with critical-point highlighting",
+        "Shape completion with masked autoencoders (Point-MAE)",
+        "Part segmentation (ShapeNetPart), including bulk segmentation of whole folders with ZIP export",
+        "Train your own part segmenter by painting parts on your own 3D files",
+        "Library of the torch-pointcloud checkpoints with a weights inspector",
+        "Reads %FILE_TYPES% files locally; nothing is uploaded"
+      ],
+      "keywords": "point cloud, 3D deep learning, part segmentation, shape classification, masked autoencoder, %FAMILIES%, WebAssembly, Pyodide",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "isBasedOn": { "@type": "CreativeWork", "name": "torch-pointcloud pretrained checkpoints", "url": "https://huggingface.co/torch-pointcloud" },
+      "author": { "@id": "%SITE_URL%/#author" },
+      "isPartOf": { "@id": "%SITE_URL%/#website" }
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "name": "Point Cloud Playground source code",
+      "codeRepository": "https://github.com/mikayelgr/pointcloud-playground",
+      "programmingLanguage": ["TypeScript", "Python"],
+      "runtimePlatform": "Web browser (Pyodide / WebAssembly)",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "targetProduct": { "@id": "%SITE_URL%/#app" },
+      "author": { "@id": "%SITE_URL%/#author" }
+    },
+    {
+      "@type": "Person",
+      "@id": "%SITE_URL%/#author",
+      "name": "mikayelgr",
+      "url": "https://github.com/mikayelgr",
+      "sameAs": ["https://github.com/mikayelgr"]
+    }
+  ]
+}
+</script>
+<!-- painted before any CSS or script arrives: the page is dark from the very first frame (no white flash) -->
+<style>html,body{margin:0;height:100%;background:#0d1014;color:#e8ecf2;color-scheme:dark}</style>
 <!-- Vercel Web Analytics (page views only). Served by Vercel at this path once Analytics is enabled for the project;
-     it simply 404s when the page is served anywhere else, e.g. python3 -m http.server. -->
+     it simply 404s when the page is served anywhere else. -->
 <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
 <script defer src="/_vercel/insights/script.js"></script>
-<!-- PyScript (@pyscript/core 0.7.31 = release 2026.7.3), from jsdelivr like Pyodide and Plotly -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@pyscript/core@0.7.31/dist/core.css">
-<script type="module" src="https://cdn.jsdelivr.net/npm/@pyscript/core@0.7.31/dist/core.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@3.0.1/plotly.min.js"></script>
-<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div id="progress"><i></i></div>
-<div id="dropzone"><div><b>Drop your 3D files</b><small>.obj .ply .stl .off .glb .gltf .xyz .npy .pcd · they never leave your computer</small></div></div>
-
-<div class="shell">
-<header class="top">
-  <a class="brand" href="#/" title="Home">
-    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="10" r="2.2"/><circle cx="17" cy="6" r="1.6"/><circle cx="24" cy="11" r="2.4"/><circle cx="13" cy="17" r="1.8"/><circle cx="21" cy="19" r="2"/><circle cx="8" cy="23" r="1.5"/><circle cx="16" cy="26" r="2.3"/><circle cx="26" cy="25" r="1.4"/></g></svg>
-    <b>Point Cloud Playground</b>
-  </a>
-  <nav id="tabs">
-    <a href="#/" data-tab="hub" class="on">Home</a>
-    <a href="#/recognize" data-tab="classify">Recognize</a>
-    <a href="#/complete" data-tab="mae">Complete</a>
-    <a href="#/segment" data-tab="seg">Segment</a>
-    <a href="#/train" data-tab="train">Train</a>
-    <a href="#/models" data-tab="library">Models</a>
-    <a href="#/weights" data-tab="inspect">Weights</a>
-    <a href="#/credits" data-tab="credits">Credits</a>
-  </nav>
-  <span id="pill" class="pill wait">Starting the Python engine…</span>
-</header>
-
-<main>
-<!-- ============================================================ home -->
-<section id="hub" class="page on">
-  <div class="page-inner">
-    <div class="hero">
-      <h1>What can a neural network see in a cloud of 3D points?</h1>
-      <p>Pick a task. A pretrained model downloads once into your browser and runs on your computer. Drop in your own .obj files too: nothing is uploaded anywhere.</p>
-    </div>
-    <div class="cards">
-      <article class="card">
-        <div class="art art-c"><span>🪑</span><span>✈️</span><span>💡</span></div>
-        <h3>Recognize an object</h3>
-        <p>The model names the shape out of 40 categories, and shows which points it actually looked at.</p>
-        <div class="meta" id="meta-classify">&nbsp;</div>
-        <button class="act primary" data-use="classify">Open →</button>
-      </article>
-      <article class="card">
-        <div class="art art-m"><span>🧩</span></div>
-        <h3>Complete a shape</h3>
-        <p>Hide up to 90% of an object. A masked autoencoder (Point-MAE) imagines the missing pieces.</p>
-        <div class="meta" id="meta-mae">&nbsp;</div>
-        <button class="act primary" data-use="mae">Open →</button>
-      </article>
-      <article class="card">
-        <div class="art art-s"><span>🎨</span></div>
-        <h3>Segment into parts</h3>
-        <p>Every point gets a label: wing or tail, seat or leg, handle or body.</p>
-        <div class="meta" id="meta-seg">&nbsp;</div>
-        <button class="act primary" data-use="seg">Open →</button>
-      </article>
-      <article class="card">
-        <div class="art art-t"><span>🖌️</span><span>🧠</span></div>
-        <h3>Train your own segmenter</h3>
-        <p>Paint your own parts on your own files, train a segmenter on top of Point-MAE right here, then let it paint new objects. Download it when you're done.</p>
-        <div class="meta" id="meta-train">&nbsp;</div>
-        <button class="act primary" data-goto="train">Open →</button>
-      </article>
-    </div>
-    <div class="more">
-      <a href="#/models"><b>📚 Models</b><span>All 274 torch-pointcloud checkpoints, filterable by family, task and dataset. Save any of them into this browser or delete them again.</span></a>
-      <a href="#/weights"><b>🔬 Weights</b><span>Open a checkpoint and list every tensor: its name, shape, type and parameter count.</span></a>
-      <a href="#/train"><b>📂 Your files</b><span id="hub-files">Drop .obj .ply .stl .off .glb .gltf .xyz .npy .pcd files anywhere on the page. They stay in this browser and can be removed at any time.</span></a>
-    </div>
-    <p class="foot" id="hub-stats"></p>
-    <p class="foot">Built on open research and open-source software: see <a href="#/credits">Credits and references</a>.</p>
-  </div>
-</section>
-
-<!-- ============================================================ recognize -->
-<section id="classify" class="app">
-  <aside class="side">
-    <div class="side-head"><h2>Recognize</h2><p>Pick an object; the model says what it is.</p></div>
-    <div class="group"><div class="step"><b>1</b>Model</div>
-      <select id="c-model" aria-label="Model"></select><div class="minfo" id="c-info"></div></div>
-    <div class="group"><div class="step"><b>2</b>Object<button class="link" id="c-new" title="Same object, new random variation">Vary</button></div>
-      <div class="ufile" id="c-ufile"></div>
-      <div class="tiles" id="c-shapes"></div>
-      <label class="drop">＋ Add your own 3D file<small>.obj .ply .stl .off .glb … or drop anywhere</small><input id="c-file" type="file" multiple accept=".obj,.ply,.stl,.off,.glb,.gltf,.npy,.npz,.xyz,.pcd,.txt,.csv,.pts"></label></div>
-    <div class="side-foot"><button class="act" id="c-run">Run again</button></div>
-  </aside>
-  <div class="stage" id="c-wrap"><div class="plot" id="c-plot"></div><div class="headline" id="c-head"></div>
-    <div class="busy"><i class="spin"></i><span class="busy-msg">Working…</span></div></div>
-  <aside class="result" id="c-out"><p class="mute">Results appear here.</p></aside>
-</section>
-
-<!-- ============================================================ complete -->
-<section id="mae" class="app">
-  <aside class="side">
-    <div class="side-head"><h2>Complete</h2><p>Hide patches; the model rebuilds them.</p></div>
-    <div class="group"><div class="step"><b>1</b>Model</div>
-      <select id="m-model" aria-label="Model"></select><div class="minfo" id="m-info"></div></div>
-    <div class="group"><div class="step"><b>2</b>What to hide</div>
-      <div class="seg-ctl" id="m-kinds"><button data-kind="random" class="on">Random</button><button data-kind="block">One chunk</button><button data-kind="top">Top half</button></div>
-      <label class="slider"><span>Hide <b id="m-ratio-v">60%</b> of the patches</span><input id="m-ratio" type="range" min="0.1" max="0.9" step="0.05" value="0.6"></label></div>
-    <div class="group"><div class="step"><b>3</b>Object<button class="link" id="m-new">Vary</button></div>
-      <div class="ufile" id="m-ufile"></div>
-      <div class="tiles" id="m-shapes"></div>
-      <label class="drop">＋ Add your own 3D file<small>.obj .ply .stl .off .glb … or drop anywhere</small><input id="m-file" type="file" multiple accept=".obj,.ply,.stl,.off,.glb,.gltf,.npy,.npz,.xyz,.pcd,.txt,.csv,.pts"></label></div>
-    <div class="side-foot"><button class="act" id="m-run">Run again</button></div>
-  </aside>
-  <div class="stage" id="m-wrap"><div class="plot" id="m-plot"></div><div class="headline" id="m-head"></div>
-    <div class="legend"><span><i style="background:#4e9cf5"></i>seen by the model</span><span><i style="background:#f28b3c"></i>reconstruction</span><span><i style="background:#5d6673"></i>hidden truth</span></div>
-    <div class="busy"><i class="spin"></i><span class="busy-msg">Working…</span></div></div>
-  <aside class="result" id="m-out"><p class="mute">Results appear here.</p></aside>
-</section>
-
-<!-- ============================================================ segment -->
-<section id="seg" class="app">
-  <aside class="side">
-    <div class="side-head"><h2>Segment</h2><p>Every point gets a part label.</p></div>
-    <div class="group"><div class="step"><b>1</b>Model</div>
-      <select id="s-model" aria-label="Model"></select><div class="minfo" id="s-info"></div></div>
-    <div class="group"><div class="step"><b>2</b>Object<button class="link" id="s-new">Vary</button></div>
-      <div class="ufile" id="s-ufile"></div>
-      <div class="tiles" id="s-shapes"></div>
-      <label class="drop">＋ Add your own 3D file<small>.obj .ply .stl .off .glb … or drop anywhere</small><input id="s-file" type="file" multiple accept=".obj,.ply,.stl,.off,.glb,.gltf,.npy,.npz,.xyz,.pcd,.txt,.csv,.pts"></label></div>
-    <div class="side-foot"><button class="act" id="s-run">Run again</button></div>
-  </aside>
-  <div class="stage" id="s-wrap"><div class="plot" id="s-plot"></div><div class="headline" id="s-head"></div>
-    <div class="busy"><i class="spin"></i><span class="busy-msg">Working…</span></div></div>
-  <aside class="result" id="s-out"><p class="mute">Results appear here.</p></aside>
-</section>
-
-<!-- ============================================================ train your own segmenter -->
-<section id="train" class="app">
-  <aside class="side">
-    <div class="side-head"><h2>Train a segmenter</h2><p>Paint the parts you care about on your own objects; Point-MAE learns them.</p></div>
-    <div class="group"><div class="step"><b>1</b>Parts<button class="link" id="t-addpart">＋ Add part</button></div>
-      <div id="t-parts"></div></div>
-    <div class="group"><div class="step"><b>2</b>Objects to paint</div>
-      <div id="t-objs"></div>
-      <label class="drop">＋ Add your own 3D files<small>.obj .ply .stl .off .glb … or drop anywhere</small><input id="t-file" type="file" multiple accept=".obj,.ply,.stl,.off,.glb,.gltf,.npy,.npz,.xyz,.pcd,.txt,.csv,.pts"></label></div>
-    <div class="side-foot"><button class="act primary" id="t-train">Train segmenter</button></div>
-  </aside>
-  <div class="stage has-bar" id="t-wrap">
-    <div class="tbar">
-      <div class="seg-ctl" id="t-mode"><button data-mode="view" class="on" title="Rotate and zoom to inspect the object">View</button><button data-mode="brush" title="Click or drag to paint; the view is locked">Brush</button><button data-mode="lasso" title="Draw around points to paint them; the view is locked">Lasso</button></div>
-      <label class="size" id="t-size">Size<input id="t-radius" type="range" min="0.02" max="0.35" step="0.01" value="0.08"></label>
-      <span class="grow"></span>
-      <button class="tool" id="t-undo" title="Undo the last paint">Undo</button>
-      <button class="tool" id="t-fill" title="Paint every unpainted point with the selected part">Fill rest</button>
-      <button class="tool" id="t-clear" title="Remove all paint from this object">Clear</button>
-    </div>
-    <div class="plot" id="t-plot"></div>
-    <div class="busy"><i class="spin"></i><span class="busy-msg">Working…</span></div></div>
-  <aside class="result" id="t-out"></aside>
-</section>
-
-<!-- ============================================================ library -->
-<section id="library" class="page">
-  <div class="page-inner fill">
-    <div class="page-head"><h2>Models <span class="mute" id="hub-count"></span></h2><p id="hub-note"></p></div>
-    <div class="row filters">
-      <input id="q" placeholder="Search name or dataset…">
-      <select id="f-arch"><option value="">All architectures</option></select>
-      <select id="f-task"><option value="">All tasks</option></select>
-      <label class="check"><input type="checkbox" id="f-run" checked> Runs in the browser</label>
-    </div>
-    <div class="scroll"><table><colgroup><col style="width:30%"><col><col><col style="width:80px"><col style="width:84px"><col style="width:150px"><col style="width:168px"></colgroup>
-      <thead><tr><th>Model</th><th>Task</th><th>Trained on</th><th>Score</th><th>Size</th><th>Status</th><th></th></tr></thead><tbody id="hub-body"></tbody></table></div>
-  </div>
-</section>
-
-<!-- ============================================================ weights -->
-<section id="inspect" class="page">
-  <div class="page-inner fill">
-    <div class="page-head"><h2>Weights</h2><p>Every tensor of a loaded checkpoint, exactly as stored on Hugging Face.</p></div>
-    <div class="row"><label class="inline">Model <select id="i-model"></select></label><span class="mute" id="i-sum"></span></div>
-    <div class="scroll"><table><colgroup><col><col style="width:200px"><col style="width:90px"><col style="width:130px"></colgroup>
-      <thead><tr><th>Tensor</th><th>Shape</th><th>Type</th><th>Parameters</th></tr></thead><tbody id="i-body"></tbody></table></div>
-  </div>
-</section>
-<!-- ============================================================ credits -->
-<section id="credits" class="page">
-  <div class="page-inner credits">
-    <h2>Credits and references</h2>
-    <p class="lead">This playground stands on open research and open-source software. Everything below is used as published; the network code here is a numpy re-implementation that loads the original weights.</p>
-
-    <h3>Pretrained checkpoints</h3>
-    <ul>
-      <li><a href="https://huggingface.co/torch-pointcloud" target="_blank" rel="noopener">torch-pointcloud</a> on Hugging Face: the 274 checkpoints listed under Models, converted to safetensors from the original authors' releases and tagged MIT. Each model card links its paper and original code.</li>
-    </ul>
-
-    <h3>Architectures</h3>
-    <ul>
-      <li>PointNet: Qi, Su, Mo, Guibas. CVPR 2017. <a href="https://arxiv.org/abs/1612.00593" target="_blank" rel="noopener">arXiv:1612.00593</a></li>
-      <li>PointNet++: Qi, Yi, Su, Guibas. NeurIPS 2017. <a href="https://arxiv.org/abs/1706.02413" target="_blank" rel="noopener">arXiv:1706.02413</a></li>
-      <li>DGCNN: Wang, Sun, Liu, Sarma, Bronstein, Solomon. ACM TOG 2019. <a href="https://arxiv.org/abs/1801.07829" target="_blank" rel="noopener">arXiv:1801.07829</a></li>
-      <li>PCT (Point Cloud Transformer): Guo, Cai, Liu, Mu, Martin, Hu. CVM 2021. <a href="https://arxiv.org/abs/2012.09688" target="_blank" rel="noopener">arXiv:2012.09688</a></li>
-      <li>PointMLP: Ma, Qin, You, Ran, Fu. ICLR 2022. <a href="https://arxiv.org/abs/2202.07123" target="_blank" rel="noopener">arXiv:2202.07123</a></li>
-      <li>PointNeXt: Qian, Li, Peng, Mai, Hammoud, Elhoseiny, Ghanem. NeurIPS 2022. <a href="https://arxiv.org/abs/2206.04670" target="_blank" rel="noopener">arXiv:2206.04670</a></li>
-      <li>Point-BERT: Yu, Tang, Rao, Huang, Zhou, Lu. CVPR 2022. <a href="https://arxiv.org/abs/2111.14819" target="_blank" rel="noopener">arXiv:2111.14819</a></li>
-      <li>Point-MAE: Pang, Wang, Tay, Liu, Tian, Yuan. ECCV 2022. <a href="https://arxiv.org/abs/2203.06604" target="_blank" rel="noopener">arXiv:2203.06604</a>. Its pretrained encoder is also what the Train tab builds on.</li>
-      <li>ACT (Autoencoders as Cross-Modal Teachers): Dong et al. ICLR 2023. <a href="https://arxiv.org/abs/2212.08320" target="_blank" rel="noopener">arXiv:2212.08320</a></li>
-      <li>PCP-MAE: Zhang et al. NeurIPS 2024. <a href="https://arxiv.org/abs/2408.08753" target="_blank" rel="noopener">arXiv:2408.08753</a></li>
-    </ul>
-
-    <h3>Datasets the models were trained on</h3>
-    <ul>
-      <li>ModelNet40: Wu et al., 3D ShapeNets. CVPR 2015. <a href="https://arxiv.org/abs/1406.5670" target="_blank" rel="noopener">arXiv:1406.5670</a></li>
-      <li>ScanObjectNN: Uy, Pham, Hua, Nguyen, Yeung. ICCV 2019. <a href="https://arxiv.org/abs/1908.04616" target="_blank" rel="noopener">arXiv:1908.04616</a></li>
-      <li>ShapeNet: Chang et al. 2015. <a href="https://arxiv.org/abs/1512.03012" target="_blank" rel="noopener">arXiv:1512.03012</a></li>
-      <li>ShapeNetPart: Yi et al., A Scalable Active Framework for Region Annotation in 3D Shape Collections. SIGGRAPH Asia 2016.</li>
-    </ul>
-
-    <h3>3D example data</h3>
-    <ul>
-      <li>Stanford bunny: <a href="https://graphics.stanford.edu/data/3Dscanrep/" target="_blank" rel="noopener">The Stanford 3D Scanning Repository</a>, loaded from Alec Jacobson's <a href="https://github.com/alecjacobson/common-3d-test-models" target="_blank" rel="noopener">common-3d-test-models</a>.</li>
-      <li>The other example objects are generated procedurally in the browser.</li>
-    </ul>
-
-    <h3>Software</h3>
-    <ul>
-      <li><a href="https://pyscript.net" target="_blank" rel="noopener">PyScript</a> (Apache-2.0): runs the Python on this page.</li>
-      <li><a href="https://micropython.org" target="_blank" rel="noopener">MicroPython</a> (MIT): the page thread (UI).</li>
-      <li><a href="https://pyodide.org" target="_blank" rel="noopener">Pyodide</a> (MPL-2.0): CPython in WebAssembly, for the compute worker.</li>
-      <li><a href="https://numpy.org" target="_blank" rel="noopener">NumPy</a> (BSD-3-Clause): every forward pass.</li>
-      <li><a href="https://scikit-learn.org" target="_blank" rel="noopener">scikit-learn</a> (BSD-3-Clause): the head of your own segmenter.</li>
-      <li><a href="https://trimesh.org" target="_blank" rel="noopener">trimesh</a> (MIT): reading 3D files and sampling surfaces.</li>
-      <li><a href="https://github.com/huggingface/safetensors" target="_blank" rel="noopener">safetensors</a> (Apache-2.0): loading the weights.</li>
-      <li><a href="https://plotly.com/javascript/" target="_blank" rel="noopener">Plotly.js</a> (MIT): the 3D views.</li>
-    </ul>
-
-    <h3>Services</h3>
-    <ul>
-      <li><a href="https://huggingface.co" target="_blank" rel="noopener">Hugging Face</a> hosts the checkpoints; the model list comes from its public API.</li>
-      <li><a href="https://www.jsdelivr.com" target="_blank" rel="noopener">jsDelivr</a> serves PyScript, Pyodide and Plotly.js.</li>
-      <li><a href="https://vercel.com/docs/analytics" target="_blank" rel="noopener">Vercel Web Analytics</a> counts page views on the hosted site (no cookies). Your files and models never leave the browser.</li>
-    </ul>
-    <p class="foot">If something here is missing or wrong, please open an issue.</p>
-  </div>
-</section>
-</main>
-<div id="status">Starting…</div>
-</div>
-<!-- UI on the page thread (MicroPython: starts instantly); all numpy work in a background worker (Pyodide) -->
-<script type="mpy" src="./py/main.py" config="./main.toml"></script>
-<!-- worker config inline (same as pyscript.toml): a config file path reaches the worker as an empty config in this PyScript build -->
-<script type="py" worker name="compute" src="./py/worker.py" config='{"packages":["numpy","safetensors","trimesh"],"packages_cache":"always","sync_main_only":true,"files":{"./py/pointmae.py":"./pointmae.py","./py/shapes.py":"./shapes.py","./py/nets.py":"./nets.py","./py/segtrain.py":"./segtrain.py"}}'></script>
+<!-- Only shown when JavaScript is off (and read by crawlers that do not run it). With JavaScript on, the browser never
+     renders this, so there is nothing to flash before React mounts. -->
+<noscript>
+<style>.nojs{position:fixed;inset:0;overflow:auto;padding:40px 24px;box-sizing:border-box;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}.nojs>div{max-width:720px;margin:0 auto}.nojs h1{font-size:32px;line-height:1.2;margin:0 0 12px}.nojs h2{font-size:19px;margin:28px 0 8px}.nojs p,.nojs li{color:#b9c3d1}.nojs a{color:#4e9cf5}.nojs .warn{padding:12px 16px;border:1px solid #262f3c;border-radius:10px;background:#141920;color:#e8ecf2}</style>
+<main class="nojs"><div>
+<h1>Point Cloud Playground</h1>
+<p class="warn">This app needs JavaScript: the neural networks run in your browser with Python in WebAssembly. Please enable JavaScript and reload the page.</p>
+<p>Pretrained 3D point cloud neural networks, running entirely in your browser. Recognize, complete and segment 3D objects with published research models, or train your own part segmenter. The models download once from Hugging Face and run on your computer, with Python (numpy) in WebAssembly through Pyodide in Web Workers. Your files are read locally and never uploaded.</p>
+<h2>What you can do</h2>
+<ul>
+<li><strong>Recognize</strong>: classify a 3D object into one of the 40 ModelNet40 categories (or 15 ScanObjectNN ones) and see the critical points behind the answer.</li>
+<li><strong>Complete</strong>: hide most of a shape and let a masked autoencoder (Point-MAE) rebuild the missing patches.</li>
+<li><strong>Segment</strong>: label every point with a part (wing, tail, seat, leg…) using ShapeNetPart models, or segment whole folders of .obj files at once and download the results as a ZIP.</li>
+<li><strong>Train</strong>: paint parts on your own 3D files and train your own segmenter in the browser.</li>
+<li><strong>Models</strong> and <strong>Weights</strong>: browse the torch-pointcloud checkpoints and inspect every tensor of a loaded model.</li>
+</ul>
+<h2>Model families</h2>
+<p>%FAMILIES_PROSE%: %RUN_COUNT% pretrained checkpoints run in the page.</p>
+<h2>Supported files</h2>
+<p>%FILE_TYPES% files, or whole folders with sub-folders.</p>
+<h2>Links</h2>
+<ul>
+<li><a href="https://github.com/mikayelgr/pointcloud-playground">Point Cloud Playground source code on GitHub</a> (Apache-2.0)</li>
+<li><a href="https://huggingface.co/torch-pointcloud">torch-pointcloud pretrained checkpoints on Hugging Face</a></li>
+<li>Made by <a href="https://github.com/mikayelgr">mikayelgr on GitHub</a></li>
+</ul>
+</div></main>
+</noscript>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

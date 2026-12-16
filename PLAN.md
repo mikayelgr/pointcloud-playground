@@ -1,11 +1,10 @@
 # Point Cloud Transformer Playground — status & roadmap
 
-Run: `python3 -m http.server` in this folder, open http://localhost:8000 (needs http, not file://, for Cache Storage + PyScript).
-Stack: PyScript 2026.7.3 / Pyodide 314.0.3 (numpy, safetensors, trimesh). Page = HTML/CSS only; all logic is Python in `py/`.
-PyScript, Pyodide and Plotly all load from jsdelivr. PyScript is pinned to `@pyscript/core@0.7.31` (release 2026.7.3); pyscript.net itself intermittently failed to serve its plugin chunks, which stops boot.
+Run: `npm install && npm run dev` (Vite, http://localhost:5173); `npm run build` makes the static site in `dist/`.
+Stack: React 19 + TypeScript + Vite for the UI (`src/`); Pyodide 314.0.3 (numpy, safetensors, trimesh from PyPI) in Web Workers for all compute (`py/`). Plotly is bundled and lazy-loaded.
 
-**Threads.** The page thread runs `py/main.py` in **MicroPython** (`main.toml`): UI, downloads with progress, Cache Storage, localStorage. It never imports numpy, and the UI is usable about 0.1 s after load. All computation runs in `py/worker.py`, a **Pyodide Web Worker** (config inline in `index.html`, `sync_main_only`, so no SharedArrayBuffer or COOP/COEP headers are needed). That covers the models (nets.py, pointmae.py), shapes and file parsing (shapes.py, trimesh) and the Plotly traces. The page calls `run_op(op, json)` and gets back `{meta: JSON, fig: JS traces}`. The worker reads weights and user files straight from Cache Storage. Measured in headless Firefox: longest frame during any run is under 70 ms (it was 1.6 s on the old single-thread version).
-`py/uidata.py` mirrors the constants the page needs from shapes / pointmae / nets (keep in sync). MicroPython dicts are unordered, hence `SHAPE_ORDER`.
+**Threads.** The page runs the React UI: tabs, downloads with progress, Cache Storage, localStorage. It never runs Python. All computation runs in `py/worker.py` inside a Pyodide Web Worker booted by `src/core/py.worker.ts` (the Python sources are bundled as `?raw` text and written into Pyodide's file system). That covers the models (nets.py, pointmae.py), shapes and file parsing (shapes.py, trimesh) and the Plotly traces. The page calls `run_op(op, json)` and gets back `{meta: JSON, fig: traces}`. The worker reads weights and user files straight from Cache Storage. Gallery previews come from 1–3 extra workers running `py/thumbs.py`.
+`src/data/` mirrors the constants the page needs from shapes / pointmae / nets (keep in sync).
 CSS gotcha: the body state class is `working`; `.busy` is the stage chip and would also match `<body class="busy">`. That hid the whole page on every run: the "flash".
 
 **Train tab: your own part segmenter.** Users paint their own parts (up to 8) on their files: a click brush in 3D, or a lasso on a 2D projection of the points facing the camera (z-buffer in `op_project`). Each object is labeled on a fixed set of 2048 points (normalize + deterministic FPS, `segtrain.view_points`). Labels are kept in localStorage, one compact string per file (`pcp-seglab:<name>`). Training (`py/segtrain.py`, in the worker):

@@ -252,3 +252,7 @@ $RECYCLE.BIN/
 ### Project ###
 # Vercel CLI link folder
 .vercel/
+
+# Node / Vite
+node_modules/
+tsconfig.tsbuildinfo
